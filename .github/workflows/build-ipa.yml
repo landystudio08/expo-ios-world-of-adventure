@@ -1,0 +1,42 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Xcode project without signing
+        run: |
+          xcodebuild \
+            -project worldofadventure.xcodeproj \
+            -scheme worldofadventure \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          if [ -f "worldofadventure.pck" ]; then
+            cp "worldofadventure.pck" Payload/*.app/
+          elif [ -f "worldofadventure.xcodeproj/worldofadventure.pck" ]; then
+            cp "worldofadventure.xcodeproj/worldofadventure.pck" Payload/*.app/
+          fi
+          zip -r worldofadventure-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldofadventure-ipa
+          path: worldofadventure-unsigned.ipa
